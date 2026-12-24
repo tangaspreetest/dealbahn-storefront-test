@@ -24,3 +24,20 @@ test("the footer links every policy the store publishes", async ({ page }) => {
     page.getByText("A store policy published for the footer tests."),
   ).toBeVisible();
 });
+
+test("seller sign-in is available only in the footer", async ({ page }) => {
+  await page.goto(BASE_PATH);
+
+  const link = page.getByRole("contentinfo").getByRole("link", {
+    name: "Sellers · Sign In",
+    exact: true,
+  });
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://api.dealbahn.com/sellers/login",
+  );
+  await expect(
+    page.getByRole("link", { name: "Sellers · Sign In", exact: true }),
+  ).toHaveCount(1);
+});
