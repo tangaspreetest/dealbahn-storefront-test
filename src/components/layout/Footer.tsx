@@ -116,9 +116,10 @@ export async function Footer({
   categoryLinks,
   policyLinks,
 }: FooterProps) {
-  const [t, tn, { name: storeName }] = await Promise.all([
+  const [t, tn, ta, { name: storeName }] = await Promise.all([
     getTranslations({ locale, namespace: "footer" }),
     getTranslations({ locale, namespace: "newsletter" }),
+    getTranslations({ locale, namespace: "account" }),
     getStore(locale),
   ]);
   const wholesaleEnabled = isWholesaleEnabled();
@@ -210,7 +211,14 @@ export async function Footer({
           </div>
 
           <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-x-6 gap-y-3">{policyLinks}</div>
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              {policyLinks}
+              {marketplaceEnabled && (
+                <FooterLink href="https://api.dealbahn.com/sellers/login" external>
+                  {t("sellers")} · {ta("signIn")}
+                </FooterLink>
+              )}
+            </div>
 
             <p className="text-sm font-light text-muted-foreground">
               &copy; <CurrentYear /> {storeName}. {t("poweredBy")}{" "}
