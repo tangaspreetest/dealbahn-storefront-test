@@ -79,6 +79,8 @@ export const ProductCard = memo(function ProductCard({
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     null,
   );
+  const [hasHoverIntent, setHasHoverIntent] = useState(false);
+  const [loadedHoverUrl, setLoadedHoverUrl] = useState<string | null>(null);
   const variants = product.variants ?? [];
   const initialVariantId = getInitialCardVariantId(product);
   const displayVariant =
@@ -130,7 +132,12 @@ export const ProductCard = memo(function ProductCard({
   const wishlistVariantId = activeVariantId ?? product.default_variant_id;
 
   return (
-    <article className="group relative isolate min-w-0">
+    <article
+      className="group relative isolate min-w-0"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHasHoverIntent(true);
+      }}
+    >
       <div className="relative aspect-square w-full overflow-hidden bg-muted">
         {(onSale || !offer.purchasable) && (
           <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5">
@@ -155,17 +162,20 @@ export const ProductCard = memo(function ProductCard({
           fallbackLabel={t("noImageAvailable")}
           fetchPriority={fetchPriority}
         />
-        {hoverUrl && (
-          // The next image fades in while the card is hovered. Only where a
-          // pointer can hover: `hidden` keeps touch screens from loading it.
-          // Hovering the swatches previews a colour, so it stays out then.
+        {hoverUrl && hasHoverIntent && (
+          // Download the alternate image only after a mouse enters the card.
+          // Keep the primary visible until it has loaded; swatches still
+          // preview a colour without the alternate covering it.
           <div
             aria-hidden="true"
-            className="absolute inset-0 hidden opacity-0 transition-opacity duration-300 motion-reduce:transition-none [@media(hover:hover)]:block group-hover:opacity-100 group-has-[fieldset:hover]:opacity-0"
+            className={`absolute inset-0 hidden opacity-0 transition-opacity duration-300 motion-reduce:transition-none [@media(hover:hover)]:block group-has-[fieldset:hover]:opacity-0 ${loadedHoverUrl === hoverUrl ? "group-hover:opacity-100" : ""}`}
           >
             <Image
+              key={hoverUrl}
               src={hoverUrl}
               alt=""
+              loading="eager"
+              onLoad={() => setLoadedHoverUrl(hoverUrl)}
               fill
               className="object-cover object-center"
               sizes={PRODUCT_CARD_SIZES[variant]}
