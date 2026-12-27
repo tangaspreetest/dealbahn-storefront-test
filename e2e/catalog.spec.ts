@@ -168,7 +168,8 @@ test.describe("category page", () => {
       .filter({ hasText: TWO_IMAGE_PRODUCT })
       .first();
     const hoverImage = card.locator("[aria-hidden='true']:has(img)");
-    await expect(hoverImage).toHaveCSS("opacity", "0");
+    await waitForHydration(card);
+    await expect(hoverImage).toHaveCount(0);
 
     // The card's stretched link covers the image, as it does for a shopper.
     const box = await card.locator("img").first().boundingBox();
