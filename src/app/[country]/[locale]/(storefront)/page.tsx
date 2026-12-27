@@ -1,3 +1,4 @@
+import type { LocaleCode } from "@spree/sdk";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CollectionCarouselsSection } from "@/components/home/CollectionCarouselsSection";
@@ -7,9 +8,8 @@ import { WholesaleSection } from "@/components/home/WholesaleSection";
 import { ProductCarouselSkeleton } from "@/components/products/LazyProductCarousel";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { routeParams } from "@/i18n/route-params";
-import { storeApiOptions } from "@/lib/codes";
+import { type RouteCountry, storeApiOptions } from "@/lib/codes";
 import { getHeroCollection } from "@/lib/data/collections";
-import { resolveCurrency } from "@/lib/data/markets";
 import { getStore } from "@/lib/data/store";
 import { generateHomeMetadata } from "@/lib/metadata/home";
 import { buildWebSiteJsonLd } from "@/lib/seo";
@@ -29,15 +29,29 @@ export async function generateMetadata({
   return generateHomeMetadata({ country, locale });
 }
 
+/** Let the hero and the shelves fetch independently on a cold cache. */
+async function HomeHero({
+  basePath,
+  country,
+  locale,
+}: {
+  basePath: string;
+  country: RouteCountry;
+  locale: LocaleCode;
+}) {
+  const collection = await getHeroCollection(
+    storeApiOptions({ country, locale }),
+  );
+  return (
+    <HeroSection basePath={basePath} locale={locale} collection={collection} />
+  );
+}
+
 export default async function HomePage({ params }: HomePageProps) {
   const { country, locale } = routeParams(await params);
   const basePath = `/${country}/${locale}`;
   const storeUrl = getStoreUrl();
-  const [currency, store, heroCollection] = await Promise.all([
-    resolveCurrency(country),
-    getStore(locale),
-    getHeroCollection(storeApiOptions({ country, locale })),
-  ]);
+  const store = await getStore(locale);
 
   return (
     <div>
@@ -45,11 +59,16 @@ export default async function HomePage({ params }: HomePageProps) {
       {storeUrl && store.id && (
         <JsonLd data={buildWebSiteJsonLd(store, basePath, storeUrl)} />
       )}
-      <HeroSection
-        basePath={basePath}
-        locale={locale}
-        collection={heroCollection}
-      />
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="min-h-[60svh] bg-muted motion-safe:animate-pulse"
+          />
+        }
+      >
+        <HomeHero basePath={basePath} country={country} locale={locale} />
+      </Suspense>
       <Suspense
         fallback={
           <div className="py-16 md:py-24">
@@ -61,7 +80,6 @@ export default async function HomePage({ params }: HomePageProps) {
           basePath={basePath}
           locale={locale}
           country={country}
-          currency={currency}
         />
       </Suspense>
       <Suspense>

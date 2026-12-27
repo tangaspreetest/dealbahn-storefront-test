@@ -1,4 +1,4 @@
-import type { Collection, CurrencyCode, LocaleCode, Product } from "@spree/sdk";
+import type { Collection, LocaleCode, Product } from "@spree/sdk";
 import { unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { FeaturedProductsSection } from "@/components/home/FeaturedProductsSection";
@@ -13,6 +13,7 @@ import {
   cachedListCollectionProducts,
   getCollections,
 } from "@/lib/data/collections";
+import { resolveCurrency } from "@/lib/data/markets";
 import { getLiveAccessToken } from "@/lib/spree";
 
 /** Collections promoted on the home page, in the merchant's order. */
@@ -28,7 +29,6 @@ interface CollectionCarouselsSectionProps {
   basePath: string;
   locale: LocaleCode;
   country: RouteCountry;
-  currency?: CurrencyCode;
 }
 
 interface CollectionShelf {
@@ -45,9 +45,11 @@ export async function CollectionCarouselsSection({
   basePath,
   locale,
   country,
-  currency,
 }: CollectionCarouselsSectionProps): Promise<React.JSX.Element> {
-  const shelves = await loadShelves(locale, country);
+  const [shelves, currency] = await Promise.all([
+    loadShelves(locale, country),
+    resolveCurrency(country),
+  ]);
 
   if (shelves.length === 0) {
     return (
@@ -107,11 +109,12 @@ async function loadShelves(
       ),
       getLiveAccessToken(),
     ]);
-    const shelves = await Promise.all(
-      collections
-        .filter((collection) => collection.products_count > 0)
-        .slice(0, HOME_COLLECTION_LIMIT + HOME_COLLECTION_SPARES)
-        .map(async (collection) => {
+    const candidates = collections.filter(
+      (collection) => collection.products_count > 0,
+    );
+    const loadBatch = (batch: Collection[]) =>
+      Promise.all(
+        batch.map(async (collection) => {
           const { data: products } = await cachedListCollectionProducts(
             collection.id,
             {
@@ -124,11 +127,26 @@ async function loadShelves(
           );
           return { collection, products };
         }),
+      );
+    const nonEmpty = (shelves: CollectionShelf[]) =>
+      shelves.filter((shelf) => shelf.products.length > 0);
+
+    // Don't fetch spare shelves on every cache miss: collections may count
+    // products that aren't sold in this market, but most need no replacement.
+    const shelves = nonEmpty(
+      await loadBatch(candidates.slice(0, HOME_COLLECTION_LIMIT)),
     );
-    // A collection can count products that aren't sold in this market.
-    return shelves
-      .filter((shelf) => shelf.products.length > 0)
-      .slice(0, HOME_COLLECTION_LIMIT);
+    if (shelves.length === HOME_COLLECTION_LIMIT) return shelves;
+
+    const spares = nonEmpty(
+      await loadBatch(
+        candidates.slice(
+          HOME_COLLECTION_LIMIT,
+          HOME_COLLECTION_LIMIT + HOME_COLLECTION_SPARES,
+        ),
+      ),
+    );
+    return [...shelves, ...spares].slice(0, HOME_COLLECTION_LIMIT);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Home: failed to load collection carousels", error);
