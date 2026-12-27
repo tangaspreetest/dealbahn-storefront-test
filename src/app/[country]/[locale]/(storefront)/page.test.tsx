@@ -1,12 +1,15 @@
 import { Children, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getStore } = vi.hoisted(() => ({ getStore: vi.fn() }));
+const { getStore, getHeroCollection } = vi.hoisted(() => ({
+  getStore: vi.fn(),
+  getHeroCollection: vi.fn(),
+}));
 
 vi.mock("@/lib/data/store", () => ({ getStore }));
 vi.mock("@/lib/data/markets", () => ({ resolveCurrency: async () => "USD" }));
 vi.mock("@/lib/data/collections", () => ({
-  getHeroCollection: async () => null,
+  getHeroCollection,
 }));
 vi.mock("@/lib/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/store")>()),
@@ -39,6 +42,7 @@ async function renderHomePage(): Promise<ReactElement[]> {
 describe("HomePage", () => {
   beforeEach(() => {
     getStore.mockReset();
+    getHeroCollection.mockReset();
   });
 
   it("describes the store as a WebSite with a search action", async () => {
@@ -53,6 +57,17 @@ describe("HomePage", () => {
       name: "Acme",
       url: "https://shop.example/us/en",
     });
+  });
+
+  it("returns the page shell without waiting for a hero API lookup", async () => {
+    getStore.mockResolvedValue({ id: "store_1", name: "Acme" });
+
+    const children = await renderHomePage();
+
+    // The hero's lookup now runs within an independent Suspense boundary,
+    // rather than blocking all sibling product and category sections.
+    expect(getHeroCollection).not.toHaveBeenCalled();
+    expect(children.some((child) => child.type === JsonLd)).toBe(true);
   });
 
   it("publishes no WebSite data when the store could not be loaded", async () => {
