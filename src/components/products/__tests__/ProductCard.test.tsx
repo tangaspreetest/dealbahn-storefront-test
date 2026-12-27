@@ -150,6 +150,32 @@ describe("ProductCard", () => {
     expect(img).toHaveAttribute("alt", "Classic T-Shirt");
   });
 
+  it("only requests the alternate image after mouse hover, not touch", () => {
+    const product = {
+      ...baseProduct,
+      media: [
+        { media_type: "image", large_url: "https://example.com/shirt.jpg" },
+        { media_type: "image", large_url: "https://example.com/alternate.jpg" },
+      ],
+    } as unknown as Product;
+    const { container } = render(<ProductCard product={product} />);
+    const card = screen.getByRole("article");
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+
+    fireEvent.pointerOver(card, { pointerType: "touch" });
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+
+    fireEvent.pointerOut(card, { pointerType: "touch" });
+    fireEvent.pointerOver(card, { pointerType: "mouse" });
+    const alternate = container.querySelector(
+      'img[src="https://example.com/alternate.jpg"]',
+    );
+    expect(alternate).toBeInTheDocument();
+    expect(alternate?.parentElement).not.toHaveClass("group-hover:opacity-100");
+    if (alternate) fireEvent.load(alternate);
+    expect(alternate?.parentElement).toHaveClass("group-hover:opacity-100");
+  });
+
   it("renders the no-image label when there is no thumbnail", () => {
     render(<ProductCard product={noImageProduct} basePath="/us/en" />);
 
