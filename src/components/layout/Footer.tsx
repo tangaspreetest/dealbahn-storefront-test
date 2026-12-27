@@ -214,7 +214,10 @@ export async function Footer({
             <div className="flex flex-wrap gap-x-6 gap-y-3">
               {policyLinks}
               {marketplaceEnabled && (
-                <FooterLink href="https://api.dealbahn.com/sellers/login" external>
+                <FooterLink
+                  href="https://api.dealbahn.com/sellers/login"
+                  external
+                >
                   {t("sellers")} · {ta("signIn")}
                 </FooterLink>
               )}
